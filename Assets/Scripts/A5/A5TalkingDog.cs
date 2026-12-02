@@ -273,41 +273,7 @@ public class A5TalkingDog : MonoBehaviour
 
     void ApplyColor()
     {
-        // TODO (Part A.2):
-        // - If cubeRenderer is null, return
-        // - Pick the correct Color based on currentState:
-        //     Idle       -> idleColor
-        //     Recording  -> recordingColor
-        //     Processing -> processingColor
-        //     Speaking   -> speakingColor
-        //
-        // - Use MaterialPropertyBlock to set "_BaseColor"
-        //   (GetPropertyBlock, SetColor, SetPropertyBlock)
-        if (cubeRenderer is null) {
-            return;
-        }
-
-        Color color = Color.white; // chosen by the switch below, then applied to the cube
-        switch (currentState)
-        {
-            case State.Idle:
-                color = idleColor;
-                break;
-            case State.Recording:
-                color = recordingColor;
-                break;
-            case State.Processing:
-                color = processingColor;
-                break;
-            case State.Speaking:
-                color = speakingColor;
-                break;
-        }
-
-        cubeRenderer.GetPropertyBlock(propBlock);
-        propBlock.SetColor("_BaseColor", color);
-        cubeRenderer.SetPropertyBlock(propBlock);
-
+        if (stateText != null) stateText.text = currentState.ToString();
     }
 
     void OnDestroy()
