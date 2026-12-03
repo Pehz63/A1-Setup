@@ -25,7 +25,14 @@ public sealed class DogTools : MonoBehaviour
 
         // TODO 6.2. Register build_voxel_model with targetId and modelName.
         // TODO Bonus 2. Register build_custom_voxel_model with targetId and blocks.
-
+        tools.Add(AIGatewayClient.FunctionTool("build_voxel_model",
+            "Walk to a listed table then build a block model on it.",
+            new JObject
+            {
+                ["targetId"] = target,
+                ["modelName"] = new JObject { ["type"] = "string", ["description"] = "One of: tower, staircase, arch." }
+            },
+            "targetId", "modelName"));
         return tools;
     }
 
@@ -48,6 +55,7 @@ public sealed class DogTools : MonoBehaviour
             "walk_to_target" => WalkToTarget(targetId),
             // TODO 6.3. Dispatch build_voxel_model to BuildVoxelModel().
             // TODO Bonus 3. Dispatch build_custom_voxel_model to BuildCustomVoxelModel().
+            "build_voxel_model" => BuildVoxelModel(targetId, StringArgument(args, "modelName")),
             _ => ToolResult(false, "This tool is unavailable.")
         };
     }
@@ -59,8 +67,15 @@ public sealed class DogTools : MonoBehaviour
         // Use dogWorld.BuildCandidateMetadata(room.Anchors) to fill result["candidates"].
         // The helper includes every mapped object type and skips room structure.
         // Return success for an available room, even when the array is empty.
-        var result = ToolResult(false, "Room lookup is not implemented yet.");
-        result["candidates"] = new JArray();
+        if (!dogWorld.TryGetCurrentRoom(out MRUKRoom room, out string error))
+        {
+            var failure = ToolResult(false, error);
+            failure["candidates"] = new JArray();
+            return failure;
+        }
+
+        var result = ToolResult(true, "Listed the mapped objects in the current room.");
+        result["candidates"] = dogWorld.BuildCandidateMetadata(room.Anchors);
         return result;
     }
 
@@ -70,7 +85,13 @@ public sealed class DogTools : MonoBehaviour
         // the room and anchor for targetId, then pass them to dogWorld.TryStartWalk().
         // Return a ToolResult with targetId and say whether walking started.
         // If either helper fails, use its returned error as the message.
-        return ToolResult(false, "Walking is not implemented yet.", targetId);
+        if (!dogWorld.TryResolveTarget(targetId, out MRUKRoom room, out MRUKAnchor anchor, out string error))
+            return ToolResult(false, error, targetId);
+
+        if (!dogWorld.TryStartWalk(room, anchor, out error))
+            return ToolResult(false, error, targetId);
+
+        return ToolResult(true, "Walking started.", targetId);
     }
 
     private JObject BuildVoxelModel(string targetId, string modelName)
@@ -80,7 +101,16 @@ public sealed class DogTools : MonoBehaviour
         // and dogWorld.TryStartBuild() to walk there and build on arrival.
         // Return a ToolResult with targetId and say whether the build started.
         // If a helper fails, use its returned error as the message.
-        return ToolResult(false, "Building is not implemented yet.", targetId);
+        if (!dogWorld.TryResolveTarget(targetId, out MRUKRoom room, out MRUKAnchor anchor, out string error))
+            return ToolResult(false, error, targetId);
+
+        if (!dogWorld.TryGetPreset(modelName, out var blocks, out error))
+            return ToolResult(false, error, targetId);
+        
+        if (!dogWorld.TryStartBuild(room, anchor, modelName, blocks, out error))
+            return ToolResult(false, error, targetId);
+        
+        return ToolResult(true, "Build started.", targetId);
     }
 
     private JObject BuildCustomVoxelModel(string targetId, JArray customBlocks)

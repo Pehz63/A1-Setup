@@ -429,7 +429,7 @@ MonoBehaviour:
   chatModel: gpt-6-luna
   ttsModel: azure-tts
   ttsVoice: echo
-  systemPrompt: You are a friendly dog. Keep answers short. Your replies are spoken aloud, so don't use markdown or emoji.
+  systemPrompt: You are a friendly dog. Keep your spoken replies short, with no markdown or emoji. Call get_scene_candidates before answering questions about the room or acting. Only use target IDs returned in the current turn. Use distance to decide which object is nearest. If several objects match, ask which one the user means. Choose only one action per turn. When a build starts, say that you are on your way.
   maxRecordingSeconds: 15
   sampleRate: 16000
   idleColor: {r: 1, g: 1, b: 1, a: 1}
