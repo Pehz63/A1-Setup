@@ -394,6 +394,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3568127967456529353, guid: 3c0ac2b4a35374313a7e34cd75aee89f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 58341930}
+    - targetCorrespondingSourceObject: {fileID: 3568127967456529353, guid: 3c0ac2b4a35374313a7e34cd75aee89f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 58341932}
   m_SourcePrefab: {fileID: 100100000, guid: 3c0ac2b4a35374313a7e34cd75aee89f, type: 3}
 --- !u!1 &58341928 stripped
 GameObject:
@@ -432,6 +435,21 @@ MonoBehaviour:
   speakingColor: {r: 0, g: 1, b: 0, a: 1}
   cameraFrameProvider: {fileID: 0}
   stateText: {fileID: 25588326}
+--- !u!114 &58341932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 58341928}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc5e066fc08239747b2a8edb3722f5e1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::A5TriggerInput
+  talkingDog: {fileID: 0}
+  button: 8192
+  controller: 2
 --- !u!1 &66599756
 GameObject:
   m_ObjectHideFlags: 0
