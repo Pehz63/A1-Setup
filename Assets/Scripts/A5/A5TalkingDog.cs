@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.InferenceEngine;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UIElements;
@@ -67,6 +69,7 @@ public class A5TalkingDog : MonoBehaviour
     private AudioSource audioSource;
     private Renderer cubeRenderer;
     private MaterialPropertyBlock propBlock;
+    private DogTools dogTool;
 
     // ── Recording ────────────────────────────────────────────────────────────
     private string micDevice;
@@ -96,6 +99,7 @@ public class A5TalkingDog : MonoBehaviour
         audioSource = gameObject.AddComponent<AudioSource>();
         cubeRenderer = GetComponent<Renderer>();
         propBlock = new MaterialPropertyBlock();
+        dogTool = GetComponent<DogTools>();
 
         if (Microphone.devices.Length > 0)
             micDevice = Microphone.devices[0];
@@ -180,47 +184,7 @@ public class A5TalkingDog : MonoBehaviour
                 return;
             }
 
-            // TODO: A4
-            Texture2D snapshot = null;
-            if (cameraFrameProvider != null)
-            {
-                snapshot = await cameraFrameProvider.CaptureFrameAsync();
-            }
-
-            // TODO (Part B.2): Text → LLM
-            // - Add the user's words to history:  { "role": "user", "content": userText }
-            // - Build the request body:           { "model": chatModel, "messages": history }
-            // - Send it: await gateway.PostJsonAsync("/v1/chat/completions", body, token)
-            // - The reply text is at response["choices"][0]["message"]["content"]
-            // - Add the reply to history:          { "role": "assistant", "content": reply }
-
-            history.Add(new JObject { ["role"] = "user", ["content"] = userText });
-
-            // Build the request messages: use history as-is for all past turns,
-            // but replace the last message with a multimodal version if we have a snapshot
-            var requestMessages = (JArray)history.DeepClone();
-
-            if (snapshot != null)
-            {
-                string snapshotBase64 = Convert.ToBase64String(snapshot.EncodeToJPG(75));
-                requestMessages[requestMessages.Count - 1] = new JObject {
-                    ["role"] = "user",
-                    ["content"] = new JArray {
-                        new JObject {
-                            ["type"] = "image_url",
-                            ["image_url"] = new JObject {
-                                ["url"] = "data:image/jpeg;base64," + snapshotBase64
-                            }
-                        },
-                        new JObject { ["type"] = "text", ["text"] = userText }
-                    }
-                };
-            }
-
-            JObject chatBody = new JObject { ["model"] = chatModel, ["messages"] = requestMessages };
-            JObject chatResponse = await gateway.PostJsonAsync("/v1/chat/completions", chatBody, token);
-            string chatReply = AIGatewayClient.ContentAsText(chatResponse["choices"][0]["message"]["content"]);
-            history.Add(new JObject { ["role"] = "assistant", ["content"] = chatReply });
+            string reply = await GetReplyAsync(userText, token);
 
             // TODO (Part B.3): Text → Speech
             // - Build the request body: { "model": ttsModel, "input": reply, "voice": ttsVoice, "response_format": "wav" }
@@ -230,7 +194,7 @@ public class A5TalkingDog : MonoBehaviour
 
             JObject speechBody = new JObject {
                 ["model"] = ttsModel,
-                ["input"] = chatReply,
+                ["input"] = reply,
                 ["voice"] = ttsVoice,
                 ["response_format"] = "wav"
             };
@@ -259,6 +223,62 @@ public class A5TalkingDog : MonoBehaviour
             // TODO: Return to Idle on error
             SetState(State.Idle);
         }
+    }
+
+    private async Task<string> GetReplyAsync(string userText, CancellationToken token)
+    {
+        // Your existing code from A3 adds the user's message to history.
+        history.Add(new JObject { ["role"] = "user", ["content"] = userText });
+
+        // Your existing code from A3 builds the request.
+        var chatBody = new JObject
+        {
+            ["model"] = chatModel,
+            ["messages"] = history,
+            // TODO 1. Add ["tools"] = dogTool.GetTools() here.
+            ["tools"] = dogTool.GetTools()
+        };
+
+        // Your existing code from A3 sends the request.
+        JObject chatResponse = await gateway.PostJsonAsync("/v1/chat/completions", chatBody, token);
+
+        // TODO 2. Read tool_calls from choices[0].message. While there are calls,
+        // add the assistant message with its tool calls to history, then run the
+        // calls and add their results to history. Set chatBody["messages"] = history
+        // before resending chatBody to update chatResponse.
+        JToken message = chatResponse["choices"][0]["message"];
+        while (message["tool_calls"] is JArray toolCalls && toolCalls.Count > 0)
+        {
+            // The assistant message that requested the calls goes into history before their results.
+            history.Add(message.DeepClone());
+
+            foreach (JToken call in toolCalls)
+            {
+                string toolName = (string)call["function"]["name"];
+                string arguments = (string)call["function"]["arguments"];
+                JObject result = dogTool.ExecuteTool(toolName, arguments);
+
+                history.Add(new JObject
+                {
+                    ["role"] = "tool",
+                    ["tool_call_id"] = call["id"],
+                    ["content"] = result.ToString(Formatting.None)
+                });
+            }
+
+            // Send the results back. The model either answers or asks for more tools.
+            chatBody["messages"] = history;
+            chatResponse = await gateway.PostJsonAsync("/v1/chat/completions", chatBody, token);
+            message = chatResponse["choices"][0]["message"];
+        }
+
+        // Your existing code from A3 reads the final reply.
+        string reply = (string)chatResponse["choices"][0]["message"]["content"];
+        if (string.IsNullOrWhiteSpace(reply)) reply = "Okay.";
+
+        // Your existing code from A3 saves the final reply to history.
+        history.Add(new JObject { ["role"] = "assistant", ["content"] = reply });
+        return reply;
     }
 
     // ── State + Visual Feedback (Part A) ──────────────────────────────────────
